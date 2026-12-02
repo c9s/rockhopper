@@ -27,11 +27,7 @@ Do this before touching anything. Select either `gvm` or `mise`; do not fall bac
      mise use go@NEW
      ```
      This updates the nearest project mise configuration, or creates `mise.toml` in the repo if none exists.
-   - Confirm the selected version with:
-     ```bash
-     mise exec go@NEW -- go version
-     ```
-   - Prefix each `go` command with `mise exec go@NEW --`, for example `mise exec go@NEW -- go build ./...`. For multiple Go commands, use `mise exec go@NEW -c 'go ... && go ...'`.
+   - Run later `go` commands directly; the project mise configuration selects `goNEW`.
 3. If neither manager is available, stop and tell the user. Don't use whatever `go` happens to be on `PATH`.
 
 Confirm the selected manager's `go version` output contains `goNEW` before going on.
@@ -48,7 +44,7 @@ If `NEW` is not newer than `OLD`, stop and ask.
 
 ## 2. Apply the upgrade
 
-Run these from the repo root in one Bash call. With `gvm`, start the call with the preamble from step 0. With `mise`, run the Go commands through `mise exec go@NEW -c '...'` after the `mise use go@NEW` selection from step 0.
+Run these from the repo root in one Bash call:
 
 ```bash
 git switch -c upgrade-to-goNEW origin/main
@@ -65,7 +61,7 @@ If the branch already exists, ask the user whether to reuse it or delete it. Don
 
 ## 3. Checks
 
-Run each check with the selected manager's preamble from step 0. Record pass/fail and the relevant output. If a check fails, try to fix it if the fix is clear and in scope (for example, a `go fix` leftover or a dependency API change). Otherwise stop and report; don't open a PR.
+Record pass/fail and the relevant output for each check. If a check fails, try to fix it if the fix is clear and in scope (for example, a `go fix` leftover or a dependency API change). Otherwise stop and report; don't open a PR.
 
 1. **No stale version references**
    ```bash
