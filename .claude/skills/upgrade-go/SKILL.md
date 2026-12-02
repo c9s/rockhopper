@@ -9,17 +9,28 @@ Upgrade rockhopper to Go `$ARGUMENTS` (e.g. `1.28.1`). Below, `NEW` is that vers
 
 If `$ARGUMENTS` is empty or not a version like `1.28` / `1.28.1`, stop and ask for it.
 
-## 0. Preflight: gvm must be available
+## 0. Preflight: gvm or mise must be available
 
-Do this before touching anything. `gvm` is a shell function, and shell state does not carry over between Bash calls, so **every** Bash call that runs `go` must start with:
+Do this before touching anything. Select either `gvm` or `mise`; do not fall back to an unselected `go` on `PATH`. Prefer `gvm` when it is usable, otherwise try `mise`.
 
-```bash
-source ~/.gvm/scripts/gvm && gvm use goNEW >/dev/null && go version
-```
+1. If `~/.gvm/scripts/gvm` exists, try to select `gvm`.
+   - Check that `gvm version` works after loading `~/.gvm/scripts/gvm`.
+   - `gvm list` shows the installed versions. If `goNEW` is missing, install it with `gvm install goNEW -B` (binary install). If that fails, stop and report.
+   - `gvm` is a shell function, and shell state does not carry over between Bash calls, so **every** Bash call that runs `go` must start with:
+     ```bash
+     source ~/.gvm/scripts/gvm && gvm use goNEW >/dev/null && go version
+     ```
+2. If `gvm` cannot be loaded and `mise` is on `PATH`, select `mise`.
+   - Check that `mise --version` works.
+   - Check whether the requested version is already installed with `mise where go@NEW`. If that fails, install it with `mise install go@NEW`; if installation fails, stop and report.
+   - `mise exec` switches the Go version only for its child process and does not modify project version-manager configuration. Confirm it with:
+     ```bash
+     mise exec go@NEW -- go version
+     ```
+   - Prefix each `go` command with `mise exec go@NEW --`. For multiple shell commands, use `mise exec go@NEW -c 'go ... && go ...'`.
+3. If neither manager is available, stop and tell the user. Don't use whatever `go` happens to be on `PATH`.
 
-- Check that `~/.gvm/scripts/gvm` exists and `gvm version` works. If it doesn't, stop and tell the user. Don't fall back to whatever `go` is on PATH.
-- `gvm list` shows the installed versions. If `goNEW` is missing, install it with `gvm install goNEW -B` (binary install). If that fails, stop and report.
-- Confirm `go version` prints `goNEW` before going on.
+Confirm the selected manager's `go version` output contains `goNEW` before going on.
 
 Also make sure the working tree is clean (`git status --porcelain` is empty) and run `git fetch origin`. If the tree is dirty, stop and ask the user; don't stash or discard their work.
 
@@ -33,7 +44,7 @@ If `NEW` is not newer than `OLD`, stop and ask.
 
 ## 2. Apply the upgrade
 
-Run these from the repo root, in one Bash call that starts with the gvm preamble:
+Run these from the repo root in one Bash call. With `gvm`, start the call with the preamble from step 0. With `mise`, run the Go commands through `mise exec go@NEW -c '...'`.
 
 ```bash
 git switch -c upgrade-to-goNEW origin/main
@@ -50,7 +61,7 @@ If the branch already exists, ask the user whether to reuse it or delete it. Don
 
 ## 3. Checks
 
-Run each check with the gvm preamble. Record pass/fail and the relevant output. If a check fails, try to fix it if the fix is clear and in scope (for example, a `go fix` leftover or a dependency API change). Otherwise stop and report; don't open a PR.
+Run each check with the selected manager's Go command from step 0. Record pass/fail and the relevant output. If a check fails, try to fix it if the fix is clear and in scope (for example, a `go fix` leftover or a dependency API change). Otherwise stop and report; don't open a PR.
 
 1. **No stale version references**
    ```bash
