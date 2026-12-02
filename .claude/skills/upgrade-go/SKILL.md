@@ -9,14 +9,21 @@ Upgrade rockhopper to Go `$ARGUMENTS` (e.g. `1.28.1`). Below, `NEW` is that vers
 
 If `$ARGUMENTS` is empty or not a version like `1.28` / `1.28.1`, stop and ask for it.
 
-## 0. Preflight: gvm or mise must be available
+## 0. Preflight: check the current Go version first
 
-Do this before touching anything. Select either `gvm` or `mise`; do not fall back to an unselected `go` on `PATH`. Prefer `gvm` when it is usable, otherwise try `mise`.
+Do this before touching anything. Start by checking the Go that is active in the shell:
+
+```bash
+go version
+```
+
+- **If it already reports `goNEW`**, the version matches. Don't use `gvm` or `mise` at all (no `gvm use`, no `mise use`), and run later `go` commands directly. This also covers a `go` that is already provided by a toolchain manager or the system.
+- **If `go` is missing or reports a different version**, select a version manager to switch to `goNEW`. Prefer `gvm` when it is usable, otherwise try `mise`. Don't fall back to an unselected `go` on `PATH`.
 
 1. If `~/.gvm/scripts/gvm` exists, try to select `gvm`.
    - Check that `gvm version` works after loading `~/.gvm/scripts/gvm`.
    - `gvm list` shows the installed versions. If `goNEW` is missing, install it with `gvm install goNEW -B` (binary install). If that fails, stop and report.
-   - `gvm` is a shell function, and shell state does not carry over between Bash calls, so **every** Bash call that runs `go` must start with:
+   - `gvm` is a shell function, and shell state does not carry over between Bash calls, so **every** later Bash call that runs `go` must start with:
      ```bash
      source ~/.gvm/scripts/gvm && gvm use goNEW >/dev/null && go version
      ```
@@ -30,7 +37,7 @@ Do this before touching anything. Select either `gvm` or `mise`; do not fall bac
    - Run later `go` commands directly; the project mise configuration selects `goNEW`.
 3. If neither manager is available, stop and tell the user. Don't use whatever `go` happens to be on `PATH`.
 
-Confirm the selected manager's `go version` output contains `goNEW` before going on.
+Confirm `go version` output contains `goNEW` before going on.
 
 Also make sure the working tree is clean (`git status --porcelain` is empty) and run `git fetch origin`. If the tree is dirty, stop and ask the user; don't stash or discard their work.
 
