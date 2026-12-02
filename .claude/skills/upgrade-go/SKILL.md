@@ -9,17 +9,32 @@ Upgrade rockhopper to Go `$ARGUMENTS` (e.g. `1.28.1`). Below, `NEW` is that vers
 
 If `$ARGUMENTS` is empty or not a version like `1.28` / `1.28.1`, stop and ask for it.
 
-## 0. Preflight: gvm must be available
+## 0. Preflight: gvm or mise must be available
 
-Do this before touching anything. `gvm` is a shell function, and shell state does not carry over between Bash calls, so **every** Bash call that runs `go` must start with:
+Do this before touching anything. Select either `gvm` or `mise`; do not fall back to an unselected `go` on `PATH`. Prefer `gvm` when it is usable, otherwise try `mise`.
 
-```bash
-source ~/.gvm/scripts/gvm && gvm use goNEW >/dev/null && go version
-```
+1. If `~/.gvm/scripts/gvm` exists, try to select `gvm`.
+   - Check that `gvm version` works after loading `~/.gvm/scripts/gvm`.
+   - `gvm list` shows the installed versions. If `goNEW` is missing, install it with `gvm install goNEW -B` (binary install). If that fails, stop and report.
+   - `gvm` is a shell function, and shell state does not carry over between Bash calls, so **every** Bash call that runs `go` must start with:
+     ```bash
+     source ~/.gvm/scripts/gvm && gvm use goNEW >/dev/null && go version
+     ```
+2. If `gvm` cannot be loaded and `mise` is on `PATH`, select `mise`.
+   - Check that `mise --version` works.
+   - Switch the Go version and install it if needed with:
+     ```bash
+     mise use go@NEW
+     ```
+     This updates the nearest project mise configuration, or creates `mise.toml` in the repo if none exists.
+   - Confirm the selected version with:
+     ```bash
+     mise exec go@NEW -- go version
+     ```
+   - Prefix each `go` command with `mise exec go@NEW --`, for example `mise exec go@NEW -- go build ./...`. For multiple Go commands, use `mise exec go@NEW -c 'go ... && go ...'`.
+3. If neither manager is available, stop and tell the user. Don't use whatever `go` happens to be on `PATH`.
 
-- Check that `~/.gvm/scripts/gvm` exists and `gvm version` works. If it doesn't, stop and tell the user. Don't fall back to whatever `go` is on PATH.
-- `gvm list` shows the installed versions. If `goNEW` is missing, install it with `gvm install goNEW -B` (binary install). If that fails, stop and report.
-- Confirm `go version` prints `goNEW` before going on.
+Confirm the selected manager's `go version` output contains `goNEW` before going on.
 
 Also make sure the working tree is clean (`git status --porcelain` is empty) and run `git fetch origin`. If the tree is dirty, stop and ask the user; don't stash or discard their work.
 
@@ -33,7 +48,7 @@ If `NEW` is not newer than `OLD`, stop and ask.
 
 ## 2. Apply the upgrade
 
-Run these from the repo root, in one Bash call that starts with the gvm preamble:
+Run these from the repo root in one Bash call. With `gvm`, start the call with the preamble from step 0. With `mise`, run the Go commands through `mise exec go@NEW -c '...'` after the `mise use go@NEW` selection from step 0.
 
 ```bash
 git switch -c upgrade-to-goNEW origin/main
@@ -50,7 +65,7 @@ If the branch already exists, ask the user whether to reuse it or delete it. Don
 
 ## 3. Checks
 
-Run each check with the gvm preamble. Record pass/fail and the relevant output. If a check fails, try to fix it if the fix is clear and in scope (for example, a `go fix` leftover or a dependency API change). Otherwise stop and report; don't open a PR.
+Run each check with the selected manager's preamble from step 0. Record pass/fail and the relevant output. If a check fails, try to fix it if the fix is clear and in scope (for example, a `go fix` leftover or a dependency API change). Otherwise stop and report; don't open a PR.
 
 1. **No stale version references**
    ```bash
@@ -68,7 +83,7 @@ Run each check with the gvm preamble. Record pass/fail and the relevant output. 
 
 ## 4. Open the PR (only if every check passed)
 
-- Look at `git status` and `git diff --stat`. Expected changes: `go.mod`, `go.sum`, `.github/workflows/release.yml`, `CLAUDE.md`, any `go fix` rewrites, and possibly regenerated files under `pkg/testing/migrations`. Commit those. Don't commit build artifacts like a `rockhopper` binary or `*.sqlite3` files.
+- Look at `git status` and `git diff --stat`. Expected changes: `go.mod`, `go.sum`, `.github/workflows/release.yml`, `CLAUDE.md`, the selected `mise` configuration file when `mise` was used, any `go fix` rewrites, and possibly regenerated files under `pkg/testing/migrations`. Commit those. Don't commit build artifacts like a `rockhopper` binary or `*.sqlite3` files.
 - Commit message, following the repo's uppercase-prefix style:
   ```
   CHORE: upgrade to go NEW
