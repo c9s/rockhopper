@@ -29,9 +29,9 @@ Do this before touching anything. Select either `gvm` or `mise`; do not fall bac
      This updates the nearest project mise configuration, or creates `mise.toml` in the repo if none exists.
    - Confirm the selected version with:
      ```bash
-     mise exec go@NEW -- go version
+     go version
      ```
-   - Prefix each `go` command with `mise exec go@NEW --`, for example `mise exec go@NEW -- go build ./...`. For multiple Go commands, use `mise exec go@NEW -c 'go ... && go ...'`.
+   - Run later `go` commands directly; the project mise configuration selects `goNEW`.
 3. If neither manager is available, stop and tell the user. Don't use whatever `go` happens to be on `PATH`.
 
 Confirm the selected manager's `go version` output contains `goNEW` before going on.
@@ -48,7 +48,7 @@ If `NEW` is not newer than `OLD`, stop and ask.
 
 ## 2. Apply the upgrade
 
-Run these from the repo root in one Bash call. With `gvm`, start the call with the preamble from step 0. With `mise`, run the Go commands through `mise exec go@NEW -c '...'` after the `mise use go@NEW` selection from step 0.
+Run these from the repo root in one Bash call. With `gvm`, start the call with the preamble from step 0. With `mise`, run `go` directly after the `mise use go@NEW` selection from step 0.
 
 ```bash
 git switch -c upgrade-to-goNEW origin/main
