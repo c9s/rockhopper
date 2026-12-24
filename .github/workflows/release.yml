@@ -5,14 +5,18 @@ on:
     # Sequence of patterns matched against refs/tags
     tags:
       - "v*" # Push events to matching v*, i.e. v1.0, v20.15.10
+  # Dry run: build and package every platform without publishing a release.
+  workflow_dispatch:
 
 permissions:
-  contents: write # needed to create the GitHub release and upload assets
+  contents: read
 
 jobs:
   build:
     name: Build ${{ matrix.goos }}/${{ matrix.goarch }}
     runs-on: ${{ matrix.runner }}
+    # Only covers execution: time spent queueing for a runner is not counted.
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -21,7 +25,7 @@ jobs:
           # without needing a cross-compilation toolchain.
           - { runner: ubuntu-latest,    goos: linux,  goarch: amd64 }
           - { runner: ubuntu-24.04-arm, goos: linux,  goarch: arm64 }
-          - { runner: macos-13,         goos: darwin, goarch: amd64 }
+          - { runner: macos-15-intel,   goos: darwin, goarch: amd64 }
           - { runner: macos-latest,     goos: darwin, goarch: arm64 }
     steps:
       - name: Checkout code
@@ -30,7 +34,7 @@ jobs:
       - name: Install Go
         uses: actions/setup-go@v7
         with:
-          go-version: "1.27"
+          go-version-file: go.mod
 
       - name: Build
         env:
@@ -38,13 +42,26 @@ jobs:
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
         run: |
-          VERSION=${GITHUB_REF_NAME}
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            # Branch names may contain slashes, which are invalid in file names.
+            VERSION="dry-run-${GITHUB_SHA::7}"
+          else
+            VERSION=${GITHUB_REF_NAME}
+          fi
           NAME="rockhopper-${VERSION}-${GOOS}-${GOARCH}"
           BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           LDFLAGS="-s -w -X main.Version=${VERSION} -X main.Commit=${GITHUB_SHA} -X main.BuildTime=${BUILD_TIME}"
           go build -ldflags "${LDFLAGS}" -o rockhopper ./cmd/rockhopper
           tar -czf "${NAME}.tar.gz" rockhopper
           shasum -a 256 "${NAME}.tar.gz" > "${NAME}.tar.gz.sha256"
+        shell: bash
+
+      - name: Verify binary
+        run: |
+          file rockhopper
+          ./rockhopper version
+          shasum -a 256 -c ./*.tar.gz.sha256
+          cat ./*.tar.gz.sha256
         shell: bash
 
       - name: Upload build artifacts
@@ -59,7 +76,12 @@ jobs:
   release:
     name: Create Release
     needs: build
+    # Manual runs are dry runs and must never publish, even from a tag.
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # needed to create the GitHub release and upload assets
     steps:
       - name: Download all build artifacts
         uses: actions/download-artifact@v8
