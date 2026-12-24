@@ -21,12 +21,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Build natively on each platform so CGO (mattn/go-sqlite3) works
-          # without needing a cross-compilation toolchain.
+          # CGO (mattn/go-sqlite3) needs a C toolchain for the target platform.
+          # Linux builds natively. darwin/arm64 is cross-compiled on Intel, since
+          # Apple's clang targets both architectures and the hosted macOS arm64
+          # runners are often unavailable due to capacity constraints.
           - { runner: ubuntu-latest,    goos: linux,  goarch: amd64 }
           - { runner: ubuntu-24.04-arm, goos: linux,  goarch: arm64 }
           - { runner: macos-15-intel,   goos: darwin, goarch: amd64 }
-          - { runner: macos-latest,     goos: darwin, goarch: arm64 }
+          - { runner: macos-15-intel,   goos: darwin, goarch: arm64 }
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -57,9 +59,27 @@ jobs:
         shell: bash
 
       - name: Verify binary
+        env:
+          TARGET_OS: ${{ matrix.goos }}
+          TARGET_ARCH: ${{ matrix.goarch }}
         run: |
-          file rockhopper
-          ./rockhopper version
+          case "${TARGET_OS}/${TARGET_ARCH}" in
+            linux/amd64)  expected="ELF 64-bit.*x86-64" ;;
+            linux/arm64)  expected="ELF 64-bit.*aarch64" ;;
+            darwin/amd64) expected="Mach-O 64-bit.*x86_64" ;;
+            darwin/arm64) expected="Mach-O 64-bit.*arm64" ;;
+          esac
+          file rockhopper | tee /dev/stderr | grep -qE "${expected}"
+          if [ "${TARGET_OS}/${TARGET_ARCH}" = "darwin/arm64" ]; then
+            # Apple silicon refuses to run unsigned binaries; the linker must have
+            # added an ad-hoc signature.
+            codesign --verify --verbose rockhopper
+          fi
+          if [ "$(go env GOHOSTARCH)" = "${TARGET_ARCH}" ]; then
+            ./rockhopper version
+          else
+            echo "cross-compiled for ${TARGET_ARCH}; skipping execution"
+          fi
           shasum -a 256 -c ./*.tar.gz.sha256
           cat ./*.tar.gz.sha256
         shell: bash
